@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_BASE_URL } from "@/apiConfig";
 import { useAuth } from "@/contexts/AuthContext";
@@ -317,6 +317,48 @@ const ProductCart = () => {
       ? summary.requestedItems
       : computedRequestedCount;
 
+  const [filterBranch, setFilterBranch] = useState("");
+  const [filterExec, setFilterExec] = useState("");
+  const [filterDay, setFilterDay] = useState("");
+  // ── Filter options derived from loaded groups ──
+  const branchOptions = useMemo(() => {
+    const set = new Set<string>();
+    groups.forEach((g) => {
+      const b = g.customer_details?.customer?.bname;
+      if (b) set.add(b);
+    });
+    return Array.from(set).sort();
+  }, [groups]);
+
+  const execOptions = useMemo(() => {
+    const set = new Set<string>();
+    groups.forEach((g) => {
+      const n = g.customer_details?.customer?.name;
+      if (n) set.add(n);
+    });
+    return Array.from(set).sort();
+  }, [groups]);
+
+  const dayOptions = useMemo(() => {
+    const set = new Set<string>();
+    groups.forEach((g) => {
+      const d = g.customer_details?.customer?.loan_day;
+      if (d) set.add(d);
+    });
+    return Array.from(set).sort();
+  }, [groups]);
+
+  // ── Apply filters ──
+  const filteredGroups = useMemo(() => {
+    return groups.filter((g) => {
+      const c = g.customer_details?.customer;
+      if (filterBranch && c?.bname !== filterBranch) return false;
+      if (filterExec && c?.name !== filterExec) return false;
+      if (filterDay && c?.loan_day !== filterDay) return false;
+      return true;
+    });
+  }, [groups, filterBranch, filterExec, filterDay]);
+
   // Loading skeleton
   if (loading) {
     return (
@@ -386,7 +428,92 @@ const ProductCart = () => {
               </Button>
             </div>
           </div>
+          {!loading && groups.length > 0 && (
+            <Card className="bg-white mb-6">
+              <CardContent className="p-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {/* Branch */}
+                  <div>
+                    <Label className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1 block">
+                      Branch
+                    </Label>
+                    <select
+                      value={filterBranch}
+                      onChange={(e) => setFilterBranch(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    >
+                      <option value="">All Branches</option>
+                      {branchOptions.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
+                  {/* Executive */}
+                  <div>
+                    <Label className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1 block">
+                      Executive
+                    </Label>
+                    <select
+                      value={filterExec}
+                      onChange={(e) => setFilterExec(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    >
+                      <option value="">All Executives</option>
+                      {execOptions.map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Center Day */}
+                  <div>
+                    <Label className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1 block">
+                      Center Day
+                    </Label>
+                    <select
+                      value={filterDay}
+                      onChange={(e) => setFilterDay(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    >
+                      <option value="">All Days</option>
+                      {dayOptions.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {(filterBranch || filterExec || filterDay) && (
+                  <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
+                    <span>
+                      Showing{" "}
+                      <span className="font-semibold text-gray-700">
+                        {filteredGroups.length}
+                      </span>{" "}
+                      of {groups.length} customers
+                    </span>
+                    <button
+                      onClick={() => {
+                        setFilterBranch("");
+                        setFilterExec("");
+                        setFilterDay("");
+                      }}
+                      className="text-primary hover:underline font-medium"
+                    >
+                      Clear filters
+                    </button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
           {/* Success Message */}
           {successMessage && (
             <div className="mb-6 p-4 bg-green-100 border border-green-400 text-green-800 rounded-xl flex items-center justify-between">
@@ -541,6 +668,7 @@ const ProductCart = () => {
 
           {/* Cart Groups */}
           {!loading && groups.length === 0 ? (
+            // ── Cart is completely empty ──
             <div className="text-center py-16 bg-white rounded-xl shadow-sm border border-gray-200">
               <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <ShoppingCart className="w-10 h-10 text-gray-400" />
@@ -550,9 +678,34 @@ const ProductCart = () => {
               </h3>
               <p className="text-gray-500 mt-1">No items found in the cart</p>
             </div>
+          ) : !loading && filteredGroups.length === 0 ? (
+            // ── Cart has items, but filters matched none ──
+            <div className="text-center py-16 bg-white rounded-xl shadow-sm border border-gray-200">
+              <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <AlertCircle className="w-10 h-10 text-gray-400" />
+              </div>
+              <h3 className="text-lg font-medium text-gray-900">
+                No matching customers
+              </h3>
+              <p className="text-gray-500 mt-1">
+                No customers match the selected filters. Try clearing them.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setFilterBranch("");
+                  setFilterExec("");
+                  setFilterDay("");
+                }}
+                className="mt-4"
+              >
+                Clear filters
+              </Button>
+            </div>
           ) : (
             <div className="space-y-4">
-              {groups.map((group) => {
+              {filteredGroups.map((group) => {
                 const isExpanded = expandedGroups.has(group.customer_nic);
                 const customer = group.customer_details?.customer;
                 const cancelledCount = group.items.filter(
