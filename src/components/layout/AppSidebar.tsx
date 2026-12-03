@@ -236,6 +236,16 @@ const menuGroups: SectionedMenuGroup[] = [
         path: "/dashboard/manage-orders",
         icon: ClipboardCheck,
       },
+      {
+        label: "Staff Payments",
+        path: "/dashboard/staff-payments",
+        icon: ClipboardCheck,
+      },
+      {
+        label: "View Staff Payments",
+        path: "/dashboard/view-staff-payments",
+        icon: ClipboardCheck,
+      },
     ],
   },
 ];
