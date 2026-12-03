@@ -36,6 +36,8 @@ import MyOrders from "./pages/Staff/MyOrders";
 import ManageStaffOrders from "./pages/Staff/ManageOrders";
 import StaffLoanApprovals from "./pages/Staff/StaffLoanApprovals";
 import StaffLoanAgreementDoc from "./pages/Staff/StaffLoanAgreementDoc";
+import StaffPayments from "./pages/Staff/StaffProductLoanPayments";
+import StaffPaymentViewer from "./pages/Staff/StaffPaymentViewer";
 
 const queryClient = new QueryClient();
 
@@ -81,6 +83,11 @@ const App = () => (
               <Route
                 path="staff-agreement"
                 element={<StaffLoanAgreementDoc />}
+              />
+              <Route path="staff-payments" element={<StaffPayments />} />
+              <Route
+                path="view-staff-payments"
+                element={<StaffPaymentViewer />}
               />
               <Route path="my-orders" element={<MyOrders />} />
               <Route path="manage-orders" element={<ManageStaffOrders />} />
