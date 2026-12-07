@@ -68,6 +68,10 @@ const ProductDashboard = () => {
   const getNumericPrice = (price: string | number): number => {
     return typeof price === "string" ? parseFloat(price) : price;
   };
+  const calculateDocFee = (unitPrice: number, quantity: number): number => {
+    const total = unitPrice * quantity;
+    return total >= 15000 ? 1000 : 500;
+  };
 
   // Get current date for header
   const now = new Date();
@@ -229,7 +233,7 @@ const ProductDashboard = () => {
     setRequestSuccess((prev) => ({ ...prev, [product.id]: false }));
 
     try {
-      const response = await fetch(`${API_BASE_URL}/products/request`, {
+      const response = await fetch(`${API_BASE_URL}/products/requests`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -241,6 +245,7 @@ const ProductDashboard = () => {
           quantity: 1,
           notes: requestNotes || `Requesting product: ${product.name}`,
           customer_nic: nic,
+          doc_fee: calculateDocFee(getNumericPrice(product.price), 1),
         }),
       });
 
@@ -719,136 +724,171 @@ const ProductDashboard = () => {
       </div>
 
       {/* Request Product Modal */}
-      {showRequestModal && selectedProductForRequest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={() => {
-              setShowRequestModal(false);
-              setSelectedProductForRequest(null);
-              setRequestNotes("");
-            }}
-          />
-          <Card className="relative w-full max-w-md bg-white shadow-2xl">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-bold">Request Product</h2>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setShowRequestModal(false);
-                    setSelectedProductForRequest(null);
-                    setRequestNotes("");
-                  }}
-                  className="p-2 hover:bg-gray-100 rounded-lg"
-                >
-                  <X className="w-5 h-5" />
-                </Button>
-              </div>
+      {showRequestModal &&
+        selectedProductForRequest &&
+        (() => {
+          const unitPrice = getNumericPrice(selectedProductForRequest.price);
+          const quantity = 1;
+          const docFee = calculateDocFee(unitPrice, quantity);
 
-              <div className="mb-4">
-                <p className="text-sm text-gray-600">
-                  <span className="font-medium">Product:</span>{" "}
-                  {selectedProductForRequest.name}
-                </p>
-                <p className="text-sm text-gray-600">
-                  <span className="font-medium">Code:</span>{" "}
-                  {selectedProductForRequest.product_id}
-                </p>
-                <p className="text-sm text-gray-600">
-                  <span className="font-medium">Price:</span> Rs.{" "}
-                  {getNumericPrice(selectedProductForRequest.price).toFixed(2)}
-                </p>
-                <p className="text-sm text-red-600 mt-2">
-                  ⚠️ This product is currently out of stock. You can request it
-                  and we'll notify you when it's available.
-                </p>
-              </div>
+          return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+              <div
+                className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+                onClick={() => {
+                  setShowRequestModal(false);
+                  setSelectedProductForRequest(null);
+                  setRequestNotes("");
+                }}
+              />
+              <Card className="relative w-full max-w-md bg-white shadow-2xl">
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-xl font-bold">Request Product</h2>
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setShowRequestModal(false);
+                        setSelectedProductForRequest(null);
+                        setRequestNotes("");
+                      }}
+                      className="p-2 hover:bg-gray-100 rounded-lg"
+                    >
+                      <X className="w-5 h-5" />
+                    </Button>
+                  </div>
 
-              {/* ✅ Customer NIC */}
-              <div className="mb-4">
-                <Label
-                  htmlFor="requestCustomerNic"
-                  className="text-sm font-medium text-gray-700"
-                >
-                  Customer NIC <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="requestCustomerNic"
-                  type="text"
-                  placeholder="e.g., 123456789V or 123456789012"
-                  value={requestCustomerNic}
-                  onChange={(e) => {
-                    setRequestCustomerNic(e.target.value);
-                    setRequestNicError(null);
-                  }}
-                  className={`mt-1 ${requestNicError ? "border-red-500" : ""}`}
-                  disabled={requesting[selectedProductForRequest.id]}
-                  autoFocus
-                />
-                {requestNicError && (
-                  <p className="text-sm text-red-500 mt-1 flex items-start gap-1">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    {requestNicError}
-                  </p>
-                )}
-                <p className="text-xs text-gray-400 mt-1">
-                  Enter NIC in format: 123456789V (old) or 123456789012 (new)
-                </p>
-              </div>
+                  <div className="mb-4 space-y-1">
+                    <p className="text-sm text-gray-600">
+                      <span className="font-medium">Product:</span>{" "}
+                      {selectedProductForRequest.name}
+                    </p>
+                    <p className="text-sm text-gray-600">
+                      <span className="font-medium">Code:</span>{" "}
+                      {selectedProductForRequest.product_id}
+                    </p>
+                    <p className="text-sm text-gray-600">
+                      <span className="font-medium">Unit Price:</span> Rs.{" "}
+                      {unitPrice.toFixed(2)}
+                    </p>
+                    <p className="text-sm font-semibold text-gray-800 border-t pt-2 mt-2">
+                      <span className="font-medium">Total:</span> Rs.{" "}
+                      {(unitPrice * quantity + docFee).toFixed(2)}
+                    </p>
+                    <p className="text-sm text-red-600 mt-2">
+                      ⚠️ This product is currently out of stock. You can request
+                      it and we'll notify you when it's available.
+                    </p>
+                  </div>
 
-              {/* Additional Notes */}
-              <div className="mb-4">
-                <Label className="text-sm font-medium text-gray-700">
-                  Additional Notes (Optional)
-                </Label>
-                <Input
-                  placeholder="Any special requirements or quantity needed..."
-                  value={requestNotes}
-                  onChange={(e) => setRequestNotes(e.target.value)}
-                  className="mt-1"
-                />
-              </div>
+                  <div className="mb-4">
+                    <Label
+                      htmlFor="requestCustomerNic"
+                      className="text-sm font-medium text-gray-700"
+                    >
+                      Customer NIC <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="requestCustomerNic"
+                      type="text"
+                      placeholder="e.g., 123456789V or 123456789012"
+                      value={requestCustomerNic}
+                      onChange={(e) => {
+                        setRequestCustomerNic(e.target.value);
+                        setRequestNicError(null);
+                      }}
+                      className={`mt-1 ${requestNicError ? "border-red-500" : ""}`}
+                      disabled={requesting[selectedProductForRequest.id]}
+                      autoFocus
+                    />
+                    {requestNicError && (
+                      <p className="text-sm text-red-500 mt-1 flex items-start gap-1">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                        {requestNicError}
+                      </p>
+                    )}
+                    <p className="text-xs text-gray-400 mt-1">
+                      Enter NIC in format: 123456789V (old) or 123456789012
+                      (new)
+                    </p>
+                  </div>
+                  {/* Doc fee — read-only, highlighted */}
+                  <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-amber-600" />
+                        <span className="text-sm font-semibold text-amber-900">
+                          Document Fee
+                        </span>
+                      </div>
+                    </div>
 
-              <div className="flex gap-3">
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setShowRequestModal(false);
-                    setSelectedProductForRequest(null);
-                    setRequestNotes("");
-                  }}
-                  className="flex-1"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={() =>
-                    handleRequestProduct(selectedProductForRequest)
-                  }
-                  disabled={
-                    requesting[selectedProductForRequest.id] ||
-                    !requestCustomerNic.trim()
-                  }
-                  className="flex-1 bg-blue-500 hover:bg-blue-600 text-white disabled:opacity-50"
-                >
-                  {requesting[selectedProductForRequest.id] ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin mr-2" />
-                      Submitting...
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-4 h-4 mr-2" />
-                      Submit Request
-                    </>
-                  )}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-amber-700">
+                        Rs.
+                      </span>
+                      <input
+                        type="text"
+                        value={docFee.toFixed(2)}
+                        readOnly
+                        disabled
+                        aria-label="Document fee (read-only)"
+                        className="w-full pl-10 pr-3 h-10 rounded-md border border-amber-300 bg-amber-100/70 text-sm font-bold text-amber-900 cursor-not-allowed focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="mb-4">
+                    <Label className="text-sm font-medium text-gray-700">
+                      Additional Notes (Optional)
+                    </Label>
+                    <Input
+                      placeholder="Any special requirements or quantity needed..."
+                      value={requestNotes}
+                      onChange={(e) => setRequestNotes(e.target.value)}
+                      className="mt-1"
+                    />
+                  </div>
+
+                  <div className="flex gap-3">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setShowRequestModal(false);
+                        setSelectedProductForRequest(null);
+                        setRequestNotes("");
+                      }}
+                      className="flex-1"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={() =>
+                        handleRequestProduct(selectedProductForRequest)
+                      }
+                      disabled={
+                        requesting[selectedProductForRequest.id] ||
+                        !requestCustomerNic.trim()
+                      }
+                      className="flex-1 bg-blue-500 hover:bg-blue-600 text-white disabled:opacity-50"
+                    >
+                      {requesting[selectedProductForRequest.id] ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin mr-2" />
+                          Submitting...
+                        </>
+                      ) : (
+                        <>
+                          <Send className="w-4 h-4 mr-2" />
+                          Submit Request
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          );
+        })()}
     </div>
   );
 };
