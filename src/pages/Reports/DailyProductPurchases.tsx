@@ -1,5 +1,5 @@
 // ProductPurchases.tsx
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -70,6 +70,26 @@ interface ProductDayEndRow {
   payments: ProductPayment[];
 }
 
+interface PendingRequest {
+  id: number;
+  product_id: number;
+  product_name: string;
+  product_code: string;
+  price: number;
+  doc_fee: number;
+  quantity: number;
+  bname: string;
+  center: string;
+  ccode: string;
+  total_with_fee: number;
+  customer_nic: string;
+  requested_by: string;
+  requested_by_id: number;
+  status: string;
+  notes: string;
+  created_at: string;
+}
+
 interface ProductDayEndResponse {
   success: boolean;
   data: {
@@ -89,10 +109,27 @@ interface ProductDayEndResponse {
       loan_count: number;
       payment_count: number;
     };
+    pending_requests: PendingRequest[];
+    pending_requests_totals: {
+      count: number;
+      quantity: number;
+      value: number;
+      doc_fee: number;
+    };
     bname: string;
     execName: string;
     date: string;
   };
+}
+
+// ── Display row — a loan row OR a request pseudo-row ──────────────
+interface DisplayRow extends ProductDayEndRow {
+  is_request: boolean;
+  request_id?: number;
+  request_product_name?: string;
+  request_product_code?: string;
+  request_customer_nic?: string;
+  request_total_with_fee?: number;
 }
 
 const fmt = (n: number) => Number(n).toFixed(2).toLocaleString("en-LK");
@@ -125,6 +162,7 @@ const ProductPurchases = () => {
   const [totals, setTotals] = useState<
     ProductDayEndResponse["data"]["totals"] | null
   >(null);
+  const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([]);
 
   const [error, setError] = useState<string>("");
   const [hasSearched, setHasSearched] = useState(false);
@@ -249,15 +287,18 @@ const ProductPurchases = () => {
       if (data.success && data.data) {
         setRows(data.data.rows || []);
         setTotals(data.data.totals);
+        setPendingRequests(data.data.pending_requests || []);
       } else {
         setRows([]);
         setTotals(null);
+        setPendingRequests([]);
       }
     } catch (err: any) {
       console.error("Error loading product purchases:", err);
       setError(err.message || "Failed to load product purchases");
       setRows([]);
       setTotals(null);
+      setPendingRequests([]);
     } finally {
       setLoading(false);
     }
@@ -270,6 +311,47 @@ const ProductPurchases = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, bname]);
+
+  // ── Merge loan rows + request rows into a single display list ─────
+  const displayRows: DisplayRow[] = useMemo(() => {
+    const loanRows: DisplayRow[] = rows.map((r) => ({
+      ...r,
+      is_request: false,
+    }));
+
+    const requestRows: DisplayRow[] = pendingRequests.map((req) => ({
+      // loan-shaped fields — all zero because a request is not a loan
+      ccode: req.ccode || "—",
+      center: req.center || "—",
+      active: 0,
+      total_loan_amount: 0,
+      total_balance: 0,
+      total_week_payment: 0,
+      document_fee: Number(req.doc_fee) || 0,
+      courier_charge: 0,
+      payment: 0,
+      cash_payment: 0,
+      cdk_payment: 0,
+      online_payment: 0,
+      bank_deposit: 0,
+      deposit_payment: 0,
+      pending_due_amount: 0,
+      pending_dues_count: 0,
+      loan_count: 0,
+      payment_count: 0,
+      loans: [],
+      payments: [],
+      // marker + request details
+      is_request: true,
+      request_id: req.id,
+      request_product_name: req.product_name,
+      request_product_code: req.product_code,
+      request_customer_nic: req.customer_nic,
+      request_total_with_fee: req.total_with_fee,
+    }));
+
+    return [...loanRows, ...requestRows];
+  }, [rows, pendingRequests]);
 
   return (
     <div className="space-y-6">
@@ -322,6 +404,7 @@ const ProductPurchases = () => {
                     }
                     setRows([]);
                     setTotals(null);
+                    setPendingRequests([]);
                     setHasSearched(false);
                   }}
                   placeholder="Select Branch"
@@ -399,7 +482,7 @@ const ProductPurchases = () => {
         </Card>
       )}
 
-      {!loading && !error && hasSearched && !rows.length && (
+      {!loading && !error && hasSearched && !displayRows.length && (
         <Card className="border-0 shadow-lg">
           <CardContent className="p-6 text-center text-sm text-gray-500">
             No product purchase records found for this selection.
@@ -407,7 +490,7 @@ const ProductPurchases = () => {
         </Card>
       )}
 
-      {!loading && !error && rows.length > 0 && (
+      {!loading && !error && displayRows.length > 0 && (
         <Card className="border-0 shadow-lg">
           <CardHeader className="bg-gradient-to-r from-primary/5 to-transparent border-b border-gray-100">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -416,6 +499,8 @@ const ProductPurchases = () => {
                 Product Purchases — {bname} / {execName} — {date}
                 <Badge className="bg-blue-100 text-blue-700 border-0 ml-2">
                   {rows.length} Centers
+                  {pendingRequests.length > 0 &&
+                    ` · ${pendingRequests.length} Request${pendingRequests.length !== 1 ? "s" : ""}`}
                 </Badge>
               </CardTitle>
               {totals && (
@@ -506,13 +591,23 @@ const ProductPurchases = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((row, index) => {
+                    {displayRows.map((row, index) => {
                       const isEven = index % 2 === 0;
 
                       return (
                         <tr
-                          key={row.ccode}
-                          className={isEven ? "bg-white" : "bg-gray-50"}
+                          key={
+                            row.is_request
+                              ? `req-${row.request_id}`
+                              : `loan-${row.ccode}-${index}`
+                          }
+                          className={
+                            row.is_request
+                              ? "bg-amber-50 border-l-4 border-l-amber-500"
+                              : isEven
+                                ? "bg-white"
+                                : "bg-gray-50"
+                          }
                         >
                           <td className="px-2 py-2 text-xs text-center whitespace-nowrap border border-gray-200 text-gray-600 font-mono">
                             {row.ccode}
@@ -539,7 +634,14 @@ const ProductPurchases = () => {
                             </button>
                           </td>
                           <td className="px-2 py-2 text-xs text-left whitespace-nowrap border border-gray-200 text-gray-800 font-medium">
-                            {row.center}
+                            <div className="flex items-center gap-2">
+                              {row.center}
+                              {row.is_request && (
+                                <span className="text-[10px] font-bold uppercase tracking-wide text-amber-700 bg-amber-200 px-1.5 py-0.5 rounded">
+                                  Request
+                                </span>
+                              )}
+                            </div>
                           </td>
 
                           <td className="px-2 py-2 text-xs text-center whitespace-nowrap border border-gray-200">
@@ -628,6 +730,17 @@ const ProductPurchases = () => {
                     Rs. {fmt(totals.payment)}
                   </span>
                 </span>
+                {pendingRequests.length > 0 && (
+                  <>
+                    <span className="hidden sm:block text-gray-300">|</span>
+                    <span className="font-semibold text-gray-700">
+                      Pending Requests:{" "}
+                      <span className="text-amber-600 font-bold">
+                        {pendingRequests.length}
+                      </span>
+                    </span>
+                  </>
+                )}
               </div>
             )}
           </CardContent>
