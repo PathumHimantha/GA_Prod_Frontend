@@ -33,9 +33,11 @@ const emptyForm = {
   nic: "",
   phone: "",
   loan_amount: "",
-  interest: "30",
-  period: "13",
-  week_payment: "",
+  interest: "0",
+  period: "", // ← months for staff loans
+  loan_period: "", // ← kept as alias so old code doesn't break
+  monthly_payment: "", // ← computed (loan_amount / period)
+  week_payment: "", // kept for compatibility with template placeholder
   grantor1_name: "",
   grantor1_nic: "",
   grantor1_address: "",
@@ -135,13 +137,14 @@ const StaffLoanAgreementDoc = () => {
     }
     if (!form.loan_amount || Number(form.loan_amount) <= 0)
       return "Loan amount is missing — reload the staff customer.";
+    if (!form.period || Number(form.period) <= 0)
+      return "Loan period is missing — reload the staff customer.";
     return "";
   };
 
   const printAgreement = (template: "S1" | "S2") => {
-    // TODO: adjust template filenames if staff agreements use different ones
     const win = window.open(
-      `/templates/PLoanAgreement${template}.html`,
+      `/templates/PLoanAgreementS${template}.html`,
       "_blank",
       "width=1100,height=750",
     );
@@ -155,10 +158,13 @@ const StaffLoanAgreementDoc = () => {
 
       const amount = Number(form.loan_amount);
       const interest = 0;
-      const period = 13;
+      // ✅ period is now the staff loan's period_months (3 or 6)
+      const period = Number(form.period) || Number(form.loan_period) || 0;
       const totalInterest = (amount * interest) / 100;
       const fullLoan = amount + totalInterest;
-      const weekPayment = parseFloat((amount / period).toFixed(2));
+      // ✅ monthly payment = amount / period (since period is in months)
+      const monthlyPayment =
+        period > 0 ? parseFloat((amount / period).toFixed(2)) : 0;
 
       const phone = form.phone || "";
       const goodsDescription =
@@ -182,7 +188,9 @@ const StaffLoanAgreementDoc = () => {
         "{{TOTAL_INTEREST}}": totalInterest.toLocaleString("en-LK"),
         "{{FULL_LOAN}}": fullLoan.toLocaleString("en-LK"),
         "{{PERIOD}}": period.toString(),
-        "{{WEEK_PAYMENT}}": weekPayment.toLocaleString("en-LK"),
+        // ✅ weekly placeholder now holds the MONTHLY payment for staff loans
+        "{{WEEK_PAYMENT}}": monthlyPayment.toLocaleString("en-LK"),
+        "{{MONTHLY_PAYMENT}}": monthlyPayment.toLocaleString("en-LK"),
         "{{PAYMENT_DAY}}": d.toLocaleString("en-LK", { weekday: "long" }),
         "{{START_DATE}}": form.date,
         "{{END_DATE}}": "",
@@ -259,6 +267,16 @@ const StaffLoanAgreementDoc = () => {
         const g1 = c.guarantors?.[0] || {};
         const g2 = c.guarantors?.[1] || {};
 
+        // ✅ loan_period comes from the staff_loan_approves / cart row's
+        //    period_months. The backend returns it as `loan_period` in the
+        //    customer object (String type).
+        const loanPeriod = String(c.loan_period || "");
+        const amount = Number(c.loan_amount || 0);
+        const monthlyPayment =
+          loanPeriod && amount > 0
+            ? (amount / Number(loanPeriod)).toFixed(2)
+            : "";
+
         setForm({
           date: getTodayStr() || "",
           cname: c.cname || "",
@@ -266,9 +284,11 @@ const StaffLoanAgreementDoc = () => {
           nic: c.nic || "",
           phone: c.phone1 || "",
           loan_amount: c.loan_amount?.toString() || "",
-          interest: "30",
-          period: "13",
-          week_payment: c.week_payment?.toString() || "",
+          interest: "0", // staff loans are 0% interest
+          period: loanPeriod, // ← months, not weeks
+          loan_period: loanPeriod,
+          monthly_payment: monthlyPayment,
+          week_payment: monthlyPayment, // legacy field for the template
           grantor1_name: g1.gname || "",
           grantor1_nic: g1.gNic || "",
           grantor1_address: g1.gAddress || "",
@@ -385,6 +405,12 @@ const StaffLoanAgreementDoc = () => {
 
     return result.trim().toUpperCase() + " RUPEES ONLY";
   }
+
+  // ✅ Live-computed preview (used in the form for display)
+  const liveMonthlyPayment =
+    form.period && Number(form.period) > 0 && Number(form.loan_amount) > 0
+      ? (Number(form.loan_amount) / Number(form.period)).toFixed(2)
+      : "0.00";
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -589,13 +615,13 @@ const StaffLoanAgreementDoc = () => {
                 </div>
               </div>
 
-              {/* Product — read-only */}
+              {/* Product + Period + Monthly payment */}
               <div>
                 <Label className="font-bold mb-1 block text-xs flex items-center gap-1">
-                  <Package className="w-3 h-3" /> Product
+                  <Package className="w-3 h-3" /> Product & Payment Plan
                 </Label>
                 <div className="mt-1 p-3 bg-green-50 border border-green-200 rounded-md">
-                  <div className="grid grid-cols-2 gap-1 text-sm">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                     <div className="flex justify-between">
                       <span className="font-semibold text-gray-600">
                         Product:
@@ -635,6 +661,26 @@ const StaffLoanAgreementDoc = () => {
                       <span className="font-medium text-amber-600">
                         Rs.{" "}
                         {parseFloat(form.courier_fee || "0").toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="font-semibold text-gray-600">
+                        Loan Period:
+                      </span>
+                      <span className="font-medium">
+                        {form.period || "—"} {form.period ? "months" : ""}
+                      </span>
+                    </div>
+                    <div className="flex justify-between col-span-2 pt-1 border-t border-green-200 mt-1">
+                      <span className="font-semibold text-gray-700">
+                        Monthly Payment:
+                      </span>
+                      <span className="font-bold text-primary">
+                        Rs.{" "}
+                        {Number(liveMonthlyPayment).toLocaleString("en-LK", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
                       </span>
                     </div>
                   </div>
@@ -816,14 +862,7 @@ const StaffLoanAgreementDoc = () => {
                 <Button
                   variant="outline"
                   className="flex-1 text-sm"
-                  onClick={() => {
-                    setForm({ ...emptyForm });
-                    setFormError("");
-                    setSearchSuccess("");
-                    setNewNicError("");
-
-                    setIncludeCourierFee(true);
-                  }}
+                  onClick={handleReset}
                 >
                   Clear
                 </Button>
