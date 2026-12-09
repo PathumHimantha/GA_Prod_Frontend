@@ -186,7 +186,7 @@ const menuGroups: SectionedMenuGroup[] = [
     section: "crew",
     label: "Staff Store",
     icon: Store,
-    roles: ["admin"],
+    // roles: ["admin"],
     items: [
       {
         label: "Browse Products",
