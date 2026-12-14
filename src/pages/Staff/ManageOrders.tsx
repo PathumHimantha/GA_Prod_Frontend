@@ -270,7 +270,167 @@ const ManageStaffOrders = () => {
       : "—";
 
   /* --------------------------------- render ---------------------------- */
+  // Format the recipient name: initials + last 2 words
+  // e.g. "PAHALA SANGILI GEDARA NIPUNI APSARA WIMALASENA"
+  //   →  "P. S. G. N. APSARA WIMALASENA"
+  const formatName = (fullName: string | null | undefined) => {
+    if (!fullName || !fullName.trim()) return "—";
+    const words = fullName.trim().split(/\s+/);
+    if (words.length <= 2) return words.join(" ").toUpperCase();
+    const initials = words
+      .slice(0, -2)
+      .map((w) => `${w[0]?.toUpperCase()}.`)
+      .join(" ");
+    const lastTwo = words.slice(-2).join(" ").toUpperCase();
+    return `${initials} ${lastTwo}`;
+  };
 
+  const printOrder = (order: StaffOrder) => {
+    const printWindow = window.open("", "_blank", "width=900,height=600");
+    if (!printWindow) {
+      setErrorMessage("Please allow popups to print");
+      setTimeout(() => setErrorMessage(null), 5000);
+      return;
+    }
+
+    printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>Order Label - ${order.order_code}</title>
+        <style>
+          @page {
+            size: A4 portrait;
+            margin: 0;
+          }
+          * { box-sizing: border-box; }
+          html, body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            color: #111;
+          }
+          .label {
+            margin-top: 8px;
+            width: 210mm;
+            height: 148.5mm;
+            padding: 15mm 20mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            border: 2px solid #111;
+          }
+          .label-header {
+            text-align: center;
+            border-bottom: 1px dashed #999;
+            padding-bottom: 6mm;
+          }
+          .label-header h1 {
+            margin: 0;
+            font-size: 22pt;
+            letter-spacing: 0.5px;
+            font-weight: 800;
+          }
+          .label-header p {
+            margin: 2mm 0 0;
+            font-size: 12pt;
+            color: #333;
+            font-family: monospace;
+            font-weight: 600;
+          }
+          .addresses {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12mm;
+            padding: 10mm 0;
+            flex: 1;
+          }
+          .address-block {
+            display: flex;
+            flex-direction: column;
+          }
+          .address-block .tag {
+            font-size: 12pt;
+            font-weight: 800;
+            letter-spacing: 2px;
+            color: #333;
+            text-transform: uppercase;
+            margin-bottom: 3mm;
+          }
+          .address-block .name {
+            font-size: 17pt;
+            font-weight: bold;
+            margin-bottom: 3mm;
+            line-height: 1.3;
+          }
+          .address-block .line {
+            font-size: 13.5pt;
+            line-height: 1.5;
+            margin-bottom: 1.5mm;
+          }
+          .address-block .phone {
+            font-size: 15pt;
+            font-weight: bold;
+            margin-top: 3mm;
+          }
+          .label-footer {
+            border-top: 1px dashed #999;
+            padding-top: 5mm;
+            text-align: center;
+            font-size: 20pt;
+            color: #fd0101;
+            font-weight: 600;
+          }
+          @media print {
+            .label {
+              border: none;
+              padding: 12mm 18mm;
+            }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="label">
+          <div class="label-header">
+            <h1>GOLDEN ASIA INVESTMENT (PVT) LTD</h1>
+            <p>Order: ${order.order_code}</p>
+          </div>
+
+          <div class="addresses">
+            <!-- FROM -->
+            <div class="address-block">
+              <div class="tag">From</div>
+              <div class="name">Golden Asia Investment (Pvt) Ltd</div>
+              <div class="line">Kandy Road, Annasigala</div>
+              <div class="line">Molagoda, Kegalle</div>
+              <div class="phone">Tel: 0706624675</div>
+            </div>
+
+            <!-- TO -->
+            <div class="address-block">
+              <div class="tag">To</div>
+              <div class="name">${formatName(order.customer_name)}</div>
+              <div class="line">${order.customer_address || "—"}</div>
+              <div class="phone">Tel: ${order.customer_phone || "—"}</div>
+              <div class="phone">Tel: ${order.customer_phone2 || "—"}</div>
+            </div>
+          </div>
+
+          <div class="label-footer">
+            Please handle with care · Thank you
+          </div>
+        </div>
+
+        <script>
+          window.onload = function () {
+            window.print();
+          };
+        </script>
+      </body>
+    </html>
+  `);
+    printWindow.document.close();
+  };
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
       <div className="w-full px-3 sm:px-4 py-4 sm:py-6">
@@ -443,6 +603,19 @@ const ManageStaffOrders = () => {
                       <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
                         {statusBadge(o.order_status)}
                         {statusBadge(o.loan_status || "pending")}
+
+                        {/* ✅ Print button */}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => printOrder(o)}
+                          title="Print order label"
+                          className="gap-1"
+                        >
+                          <FileText className="w-4 h-4" />
+                          Print
+                        </Button>
+
                         <Button
                           size="sm"
                           variant="ghost"
