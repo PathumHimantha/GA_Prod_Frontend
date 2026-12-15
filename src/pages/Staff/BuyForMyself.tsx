@@ -312,9 +312,118 @@ const BuyForMyself = () => {
       setTimeout(() => setFormError(null), 5000);
     }
   };
-
+  const safeFile = (f: File | Blob, fallbackName: string): File => {
+    if (f instanceof File && f.name && f.name.trim()) {
+      return f;
+    }
+    return new File([f], fallbackName, { type: f.type || "image/jpeg" });
+  };
   /* --------------------------------- submit -------------------------------- */
 
+  // const handleSubmit = async () => {
+  //   setFormError(null);
+  //   if (!fullyApproved) {
+  //     setFormError("This purchase has not been fully approved yet.");
+  //     return;
+  //   }
+
+  //   if (!canSubmit) {
+  //     setFormError(
+  //       "Please fill all required fields and attach both documents.",
+  //     );
+  //     return;
+  //   }
+  //   if (guarantor1Id && guarantor2Id && guarantor1Id === guarantor2Id) {
+  //     setFormError("Guarantor 1 and Guarantor 2 must be different.");
+  //     return;
+  //   }
+
+  //   setSubmitting(true);
+  //   try {
+  //     const formData = new FormData();
+
+  //     // ---- staff identity / profile ----
+  //     formData.append("staff_user_id", String(staffId));
+  //     formData.append("staff_name", staffName);
+  //     formData.append("bname", staffBname); // ✅ NEW
+  //     formData.append("customer_nic", nic.trim().toUpperCase());
+  //     formData.append("customer_name", staffName);
+  //     formData.append("customer_address", address.trim());
+  //     formData.append("customer_phone", phone1.trim());
+  //     formData.append("customer_phone2", phone2.trim());
+
+  //     // ---- cart ----
+  //     formData.append(
+  //       "product_ids",
+  //       JSON.stringify(items.map((i) => String(i.id))), // ✅ cart row ids (strings)
+  //     );
+  //     formData.append(
+  //       "product_codes",
+  //       JSON.stringify(items.map((i) => i.product_code)), // ✅ NEW — products.product_id codes
+  //     );
+
+  //     // ---- money ----
+  //     formData.append("total_amount", String(summary.totalAmount));
+  //     formData.append("courier_charge", String(summary.courierCharge));
+  //     formData.append("document_fee", String(summary.documentFee));
+  //     formData.append("period_months", String(summary.period_months));
+  //     formData.append("month_payment", String(summary.monthPayment));
+  //     formData.append("full_loan", String(summary.fullLoan));
+
+  //     // ---- guarantors ----
+  //     formData.append("guarantor_1_id", guarantor1Id);
+  //     formData.append("guarantor_2_id", guarantor2Id || "");
+  //     // also send names for persistence convenience
+  //     formData.append(
+  //       "guarantor_1_name",
+  //       guarantorOptions.find((o) => o.value === guarantor1Id)?.label || "",
+  //     );
+  //     formData.append(
+  //       "guarantor_2_name",
+  //       guarantorOptions.find((o) => o.value === guarantor2Id)?.label || "",
+  //     );
+
+  //     // ---- documents ----
+  //     // ---- documents (compress to <1 MB each before upload) ----
+  //     if (agreementFront) {
+  //       const compressedFront = await compressImage(agreementFront, {
+  //         maxSizeMB: 0.9, // under 1 MB → leaves room for the 2nd photo
+  //         maxWidthOrHeight: 1600,
+  //         initialQuality: 0.85,
+  //       });
+  //       formData.append("purchase_agreement", compressedFront);
+  //     }
+  //     if (agreementBack) {
+  //       const compressedBack = await compressImage(agreementBack, {
+  //         maxSizeMB: 0.9,
+  //         maxWidthOrHeight: 1600,
+  //         initialQuality: 0.85,
+  //       });
+  //       formData.append("purchase_agreement_back", compressedBack);
+  //     }
+
+  //     const res = await fetch(`${API_BASE_URL}/staff/loans/submit`, {
+  //       method: "POST",
+  //       body: formData,
+  //     });
+  //     const data = await res.json();
+  //     if (!res.ok || !data.success) {
+  //       throw new Error(data.error || "Failed to submit loan");
+  //     }
+
+  //     setSuccessMessage("✅ Staff product loan submitted successfully!");
+  //     setSuccessDetails(data.data);
+  //     setItems([]);
+  //     setTimeout(() => {
+  //       setSuccessMessage(null);
+  //       setSuccessDetails(null);
+  //     }, 12000);
+  //   } catch (err: any) {
+  //     setFormError(err.message || "Failed to submit loan");
+  //   } finally {
+  //     setSubmitting(false);
+  //   }
+  // };
   const handleSubmit = async () => {
     setFormError(null);
     if (!fullyApproved) {
@@ -340,7 +449,7 @@ const BuyForMyself = () => {
       // ---- staff identity / profile ----
       formData.append("staff_user_id", String(staffId));
       formData.append("staff_name", staffName);
-      formData.append("bname", staffBname); // ✅ NEW
+      formData.append("bname", staffBname);
       formData.append("customer_nic", nic.trim().toUpperCase());
       formData.append("customer_name", staffName);
       formData.append("customer_address", address.trim());
@@ -350,11 +459,11 @@ const BuyForMyself = () => {
       // ---- cart ----
       formData.append(
         "product_ids",
-        JSON.stringify(items.map((i) => String(i.id))), // ✅ cart row ids (strings)
+        JSON.stringify(items.map((i) => String(i.id))),
       );
       formData.append(
         "product_codes",
-        JSON.stringify(items.map((i) => i.product_code)), // ✅ NEW — products.product_id codes
+        JSON.stringify(items.map((i) => i.product_code)),
       );
 
       // ---- money ----
@@ -368,7 +477,6 @@ const BuyForMyself = () => {
       // ---- guarantors ----
       formData.append("guarantor_1_id", guarantor1Id);
       formData.append("guarantor_2_id", guarantor2Id || "");
-      // also send names for persistence convenience
       formData.append(
         "guarantor_1_name",
         guarantorOptions.find((o) => o.value === guarantor1Id)?.label || "",
@@ -378,15 +486,17 @@ const BuyForMyself = () => {
         guarantorOptions.find((o) => o.value === guarantor2Id)?.label || "",
       );
 
-      // ---- documents ----
-      // ---- documents (compress to <1 MB each before upload) ----
+      // ---- documents (compress to <1 MB each, then wrap with safe filename) ----
       if (agreementFront) {
         const compressedFront = await compressImage(agreementFront, {
-          maxSizeMB: 0.9, // under 1 MB → leaves room for the 2nd photo
+          maxSizeMB: 0.9,
           maxWidthOrHeight: 1600,
           initialQuality: 0.85,
         });
-        formData.append("purchase_agreement", compressedFront);
+        formData.append(
+          "purchase_agreement",
+          safeFile(compressedFront, `agreement-front-${Date.now()}.jpg`),
+        );
       }
       if (agreementBack) {
         const compressedBack = await compressImage(agreementBack, {
@@ -394,7 +504,10 @@ const BuyForMyself = () => {
           maxWidthOrHeight: 1600,
           initialQuality: 0.85,
         });
-        formData.append("purchase_agreement_back", compressedBack);
+        formData.append(
+          "purchase_agreement_back",
+          safeFile(compressedBack, `agreement-back-${Date.now()}.jpg`),
+        );
       }
 
       const res = await fetch(`${API_BASE_URL}/staff/loans/submit`, {
@@ -419,7 +532,6 @@ const BuyForMyself = () => {
       setSubmitting(false);
     }
   };
-
   /* --------------------------------- render -------------------------------- */
 
   if (loading) {
