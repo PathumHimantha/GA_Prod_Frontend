@@ -90,6 +90,33 @@ const menuGroups: SectionedMenuGroup[] = [
   },
   {
     section: "customer",
+    label: "Buy For Cash",
+    icon: ShoppingCart,
+    items: [
+      {
+        label: "Products For Cash",
+        path: "/dashboard/product-for-cash",
+        icon: DollarSign,
+      },
+      {
+        label: "Cash Cart",
+        path: "/dashboard/cash-cart",
+        icon: Receipt,
+      },
+      {
+        label: "Cash Payments",
+        path: "/dashboard/cash-payments",
+        icon: Receipt,
+      },
+      {
+        label: "Cash Invoices",
+        path: "/dashboard/cash-invoices",
+        icon: Receipt,
+      },
+    ],
+  },
+  {
+    section: "customer",
     label: "Products Payments",
     icon: CreditCard,
     items: [

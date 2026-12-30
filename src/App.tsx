@@ -38,6 +38,8 @@ import StaffLoanApprovals from "./pages/Staff/StaffLoanApprovals";
 import StaffLoanAgreementDoc from "./pages/Staff/StaffLoanAgreementDoc";
 import StaffPayments from "./pages/Staff/StaffProductLoanPayments";
 import StaffPaymentViewer from "./pages/Staff/StaffPaymentViewer";
+import Productforcash from "./pages/ProductCash/Productforcash";
+import Cashcart from "./pages/ProductCash/Cashcart";
 
 const queryClient = new QueryClient();
 
@@ -91,6 +93,8 @@ const App = () => (
               />
               <Route path="my-orders" element={<MyOrders />} />
               <Route path="manage-orders" element={<ManageStaffOrders />} />
+              <Route path="product-for-cash" element={<Productforcash />} />
+              <Route path="cash-cart" element={<Cashcart />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Route>
             <Route path="*" element={<NotFound />} />
